@@ -59,26 +59,28 @@ def _load_audio_to_tensor(file_bytes: bytes, target_sample_rate: int = 16000) ->
 
     This completely avoids the TorchCodec DLL compatibility problem.
     """
-    # Ensure ffmpeg is available
-    ff_path = shutil.which("ffmpeg")
+    import os
+
+    # Use explicit ffmpeg path (systemd PATH is missing it)
+    ff_path = shutil.which("ffmpeg") or "/usr/bin/ffmpeg"
     print("Voice service: ffmpeg path =", ff_path)
-    if ff_path is None:
+
+    if not ff_path or not os.path.exists(ff_path):
         raise HTTPException(
             status_code=500,
             detail="ffmpeg is not installed or not in PATH. Please install ffmpeg and try again.",
         )
 
-
     # Use ffmpeg to convert input to raw 16-bit PCM, mono, target_sample_rate
     try:
         proc = subprocess.run(
             [
-                "ffmpeg",
-                "-i", "pipe:0",          # input from stdin
-                "-f", "s16le",           # raw 16-bit PCM
-                "-ac", "1",              # mono
+                ff_path,                # <— use full path here
+                "-i", "pipe:0",         # input from stdin
+                "-f", "s16le",          # raw 16-bit PCM
+                "-ac", "1",             # mono
                 "-ar", str(target_sample_rate),  # sample rate
-                "pipe:1",                # output to stdout
+                "pipe:1",               # output to stdout
             ],
             input=file_bytes,
             stdout=subprocess.PIPE,
@@ -87,6 +89,7 @@ def _load_audio_to_tensor(file_bytes: bytes, target_sample_rate: int = 16000) ->
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to run ffmpeg: {e}")
+
 
     if proc.returncode != 0:
         # Include a small slice of stderr for debugging (but not the whole thing)
