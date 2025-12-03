@@ -16,7 +16,7 @@ if not hasattr(torchaudio, "list_audio_backends"):
     torchaudio.list_audio_backends = _list_audio_backends
 # -------------------------------------------------------------------------------
 
-from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Request
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
 from speechbrain.inference import EncoderClassifier  # new non-deprecated import
 import uvicorn
@@ -139,35 +139,19 @@ def _cosine_similarity(vec1: np.ndarray, vec2: np.ndarray) -> float:
 
 
 @app.post("/embed")
-async def embed(
-    request: Request,
-    audio: UploadFile | None = File(None),
-) -> dict:
+async def embed(audio: UploadFile = File(...)) -> dict:
     """
     Accepts an audio file and returns a voice embedding vector.
 
-    Supports:
-      - multipart/form-data with a file field named 'audio'
-      - OR raw binary body as the audio bytes
+    Expected multipart/form-data:
+      - audio: file (e.g. audio/webm from MediaRecorder)
     """
-    # 1) Normal case: multipart file upload
-    if audio is not None:
-        file_bytes = await audio.read()
-    else:
-        # 2) Fallback: raw body
-        file_bytes = await request.body()
-        if not file_bytes:
-            raise HTTPException(
-                status_code=422,
-                detail=[{"loc": ["body", "audio"], "msg": "No audio payload received"}],
-            )
-
+    file_bytes = await audio.read()
     if not file_bytes:
         raise HTTPException(status_code=400, detail="Empty audio file")
 
     emb = _audio_to_embedding(file_bytes)
     return {"embedding": emb.tolist()}
-
 
 
 @app.post("/compare")
