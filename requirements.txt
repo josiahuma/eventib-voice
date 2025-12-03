@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+torch
+torchaudio
+speechbrain
+numpy
+requests
+pydub
+python-multipart
+huggingface_hub==0.24.6
