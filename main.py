@@ -16,7 +16,7 @@ if not hasattr(torchaudio, "list_audio_backends"):
     torchaudio.list_audio_backends = _list_audio_backends
 # -------------------------------------------------------------------------------
 
-from fastapi import FastAPI, File, UploadFile, HTTPException, Form
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Request
 from fastapi.middleware.cors import CORSMiddleware
 from speechbrain.inference import EncoderClassifier  # new non-deprecated import
 import uvicorn
@@ -146,12 +146,29 @@ async def embed(audio: UploadFile = File(...)) -> dict:
     Expected multipart/form-data:
       - audio: file (e.g. audio/webm from MediaRecorder)
     """
-    file_bytes = await audio.read()
-    if not file_bytes:
-        raise HTTPException(status_code=400, detail="Empty audio file")
+    import logging, traceback
+    logger = logging.getLogger("eventib-voice")
 
-    emb = _audio_to_embedding(file_bytes)
-    return {"embedding": emb.tolist()}
+    try:
+        file_bytes = await audio.read()
+        if not file_bytes:
+            raise HTTPException(status_code=400, detail="Empty audio file")
+
+        emb = _audio_to_embedding(file_bytes)
+        return {"embedding": emb.tolist()}
+
+    except HTTPException:
+        # Let our explicit HTTPExceptions pass through
+        raise
+
+    except Exception as e:
+        # Log full traceback so we can see *why* it’s 500
+        tb = traceback.format_exc()
+        logger.error("Unexpected error in /embed: %s\n%s", e, tb)
+        print("❌ Unexpected error in /embed:", e)
+        print(tb)
+        raise HTTPException(status_code=500, detail=f"Unexpected server error: {e}")
+
 
 
 @app.post("/compare")
