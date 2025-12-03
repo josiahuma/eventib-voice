@@ -60,11 +60,14 @@ def _load_audio_to_tensor(file_bytes: bytes, target_sample_rate: int = 16000) ->
     This completely avoids the TorchCodec DLL compatibility problem.
     """
     # Ensure ffmpeg is available
-    if shutil.which("ffmpeg") is None:
+    ff_path = shutil.which("ffmpeg")
+    print("Voice service: ffmpeg path =", ff_path)
+    if ff_path is None:
         raise HTTPException(
             status_code=500,
             detail="ffmpeg is not installed or not in PATH. Please install ffmpeg and try again.",
         )
+
 
     # Use ffmpeg to convert input to raw 16-bit PCM, mono, target_sample_rate
     try:
@@ -158,16 +161,16 @@ async def embed(audio: UploadFile = File(...)) -> dict:
         return {"embedding": emb.tolist()}
 
     except HTTPException:
-        # Let our explicit HTTPExceptions pass through
+        # Let explicit HTTPExceptions bubble out with their status + detail
         raise
 
     except Exception as e:
-        # Log full traceback so we can see *why* it’s 500
         tb = traceback.format_exc()
         logger.error("Unexpected error in /embed: %s\n%s", e, tb)
         print("❌ Unexpected error in /embed:", e)
         print(tb)
         raise HTTPException(status_code=500, detail=f"Unexpected server error: {e}")
+
 
 
 
